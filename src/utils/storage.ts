@@ -1,4 +1,5 @@
 import {
+  BookProgressRecord,
   CustomJikoshoukaiLine,
   CustomQuestionItem,
   KanjiItem,
@@ -7,6 +8,7 @@ import {
 } from '@/src/types/learning';
 import { VOCABULARY_LIST } from '@/src/data/vocabulary';
 import { KANJI_LIST } from '@/src/data/kanji';
+import { ARCHIVE_BOOKS, DEFAULT_BOOK_ID } from '@/src/data/books';
 
 const STORAGE_KEY = 'nihongo_note_progress_v1';
 const THEME_KEY = 'nihongo_note_theme';
@@ -113,6 +115,30 @@ export function getDefaultCustomQuestions(): CustomQuestionItem[] {
   ];
 }
 
+export function getEmptyBookProgressRecord(): BookProgressRecord {
+  return {
+    activePage: 1,
+    completedPages: [],
+    completedChapters: [],
+    savedNotes: [],
+  };
+}
+
+export function getDefaultBookProgressMap(): Record<string, BookProgressRecord> {
+  const map: Record<string, BookProgressRecord> = {};
+  for (const book of ARCHIVE_BOOKS) {
+    map[book.id] = getEmptyBookProgressRecord();
+  }
+  return map;
+}
+
+export function getBookProgressRecord(
+  state: StudyProgressState,
+  bookId: string
+): BookProgressRecord {
+  return state.bookProgress?.[bookId] || getEmptyBookProgressRecord();
+}
+
 export function getDefaultProgressState(): StudyProgressState {
   return {
     masteredVocabIds: [],
@@ -132,6 +158,8 @@ export function getDefaultProgressState(): StudyProgressState {
     jikoshoukaiMode: 'auto',
     customJikoshoukaiLines: getDefaultJikoshoukaiLines(),
     customQuestions: getDefaultCustomQuestions(),
+    activeBookId: DEFAULT_BOOK_ID,
+    bookProgress: getDefaultBookProgressMap(),
   };
 }
 
@@ -141,9 +169,51 @@ export function loadProgress(): StudyProgressState {
     if (!raw) return getDefaultProgressState();
     const parsed = JSON.parse(raw) as Partial<StudyProgressState>;
     const defaults = getDefaultProgressState();
+
+    const defaultBooks = getDefaultBookProgressMap();
+    const parsedBooks = parsed.bookProgress || {};
+    const mergedBookProgress: Record<string, BookProgressRecord> = {};
+
+    for (const book of ARCHIVE_BOOKS) {
+      const existing = parsedBooks[book.id];
+      const clampedPage = existing?.activePage
+        ? Math.min(Math.max(1, Number(existing.activePage) || 1), book.totalPages)
+        : 1;
+      mergedBookProgress[book.id] = {
+        activePage: clampedPage,
+        completedPages: Array.isArray(existing?.completedPages)
+          ? existing.completedPages
+          : [],
+        completedChapters: Array.isArray(existing?.completedChapters)
+          ? existing.completedChapters
+          : [],
+        savedNotes: Array.isArray(existing?.savedNotes)
+          ? existing.savedNotes
+          : [],
+        lastStudiedAt: existing?.lastStudiedAt,
+      };
+    }
+
+    // Preserve legacy Minna no Nihongo I (002) completedChapters seamlessly
+    const legacyChapters = Array.isArray(parsed.completedChapters)
+      ? parsed.completedChapters
+      : [];
+    const book002Chapters = mergedBookProgress[DEFAULT_BOOK_ID].completedChapters;
+    const synced002Chapters = Array.from(
+      new Set([...legacyChapters, ...book002Chapters])
+    ).sort((a, b) => a - b);
+    mergedBookProgress[DEFAULT_BOOK_ID].completedChapters = synced002Chapters;
+
+    const validActiveBookId =
+      typeof parsed.activeBookId === 'string' &&
+      ARCHIVE_BOOKS.some((b) => b.id === parsed.activeBookId)
+        ? parsed.activeBookId
+        : DEFAULT_BOOK_ID;
+
     return {
       ...defaults,
       ...parsed,
+      completedChapters: synced002Chapters,
       jikoshoukaiProfile: {
         ...defaults.jikoshoukaiProfile,
         ...(parsed.jikoshoukaiProfile || {}),
@@ -160,6 +230,11 @@ export function loadProgress(): StudyProgressState {
       dailyHistory: parsed.dailyHistory || {},
       vocabMasteredAt: parsed.vocabMasteredAt || {},
       kanjiMasteredAt: parsed.kanjiMasteredAt || {},
+      activeBookId: validActiveBookId,
+      bookProgress: {
+        ...defaultBooks,
+        ...mergedBookProgress,
+      },
     };
   } catch {
     return getDefaultProgressState();

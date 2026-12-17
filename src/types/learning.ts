@@ -88,6 +88,61 @@ export interface CustomQuestionItem {
   createdAt: string;
 }
 
+export type ArchiveBookLanguage = 'id' | 'en' | 'ja';
+
+export interface ArchiveBookSource {
+  id: string;
+  shortLabel: string;
+  title: string;
+  totalPages: number;
+  language: ArchiveBookLanguage;
+  languageLabel: string;
+  levelHint: string;
+  description: string;
+}
+
+export interface ArchiveGrammarExample {
+  /** Strictly Hiragana & Katakana (no Kanji) with **particle** markers */
+  jpKana: string;
+  meaningId: string;
+  particleNotes: { particle: string; role: string }[];
+}
+
+export interface ArchiveGrammarPoint {
+  pattern: string;
+  explanationId: string;
+  examples: ArchiveGrammarExample[];
+}
+
+export interface BookGrammarUnit {
+  unitNumber: number;
+  codeLabel: string;
+  title: string;
+  topic: string;
+  pageHint: number;
+  grammar: ArchiveGrammarPoint[];
+}
+
+export interface ArchivePageNote {
+  id: string;
+  bookId: string;
+  pageNumber: number;
+  topicTitle: string;
+  summaryId: string;
+  rawExcerpt?: string;
+  modeUsed: 'ai' | 'local-template';
+  grammarPoints: ArchiveGrammarPoint[];
+  updatedAt: string;
+}
+
+export interface BookProgressRecord {
+  activePage: number;
+  completedPages: number[];
+  completedChapters: number[];
+  savedNotes: ArchivePageNote[];
+  lastStudiedAt?: string;
+}
+
 export interface StudyProgressState {
   masteredVocabIds: string[];
   learningVocabIds: string[]; // marked "Belum Hafal" explicitly
@@ -106,6 +161,8 @@ export interface StudyProgressState {
   jikoshoukaiMode: 'auto' | 'manual';
   customJikoshoukaiLines: CustomJikoshoukaiLine[];
   customQuestions: CustomQuestionItem[];
+  activeBookId: string;
+  bookProgress: Record<string, BookProgressRecord>;
 }
 
 export interface DictionaryParticleNote {

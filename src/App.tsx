@@ -5,7 +5,9 @@ import {
   CustomQuestionItem,
   StudyProgressState,
 } from '@/src/types/learning';
+import { DEFAULT_BOOK_ID, getBookById } from '@/src/data/books';
 import {
+  getBookProgressRecord,
   getDailyKanji,
   getDefaultJikoshoukaiLines,
   getDefaultProgressState,
@@ -106,14 +108,59 @@ export default function App() {
         ? prevToday.chaptersStudied.filter((c) => c !== chapter)
         : Array.from(new Set([...prevToday.chaptersStudied, chapter]));
 
+      const prev002 = getBookProgressRecord(prev, DEFAULT_BOOK_ID);
+
       return {
         ...prev,
         completedChapters,
+        bookProgress: {
+          ...prev.bookProgress,
+          [DEFAULT_BOOK_ID]: {
+            ...prev002,
+            completedChapters,
+            lastStudiedAt: new Date().toISOString(),
+          },
+        },
         dailyHistory: {
           ...prev.dailyHistory,
           [today]: {
             ...prevToday,
             chaptersStudied,
+          },
+        },
+      };
+    });
+  };
+
+  const handleSelectBook = (bookId: string) => {
+    const valid = getBookById(bookId);
+    setProgress((prev) => ({
+      ...prev,
+      activeBookId: valid.id,
+    }));
+  };
+
+  const handleToggleBookUnitComplete = (bookId: string, unitNumber: number) => {
+    if (bookId === DEFAULT_BOOK_ID) {
+      handleToggleChapterComplete(unitNumber);
+      return;
+    }
+    const book = getBookById(bookId);
+    setProgress((prev) => {
+      const cur = getBookProgressRecord(prev, book.id);
+      const exists = cur.completedChapters.includes(unitNumber);
+      const completedChapters = exists
+        ? cur.completedChapters.filter((u) => u !== unitNumber)
+        : [...cur.completedChapters, unitNumber].sort((a, b) => a - b);
+
+      return {
+        ...prev,
+        bookProgress: {
+          ...prev.bookProgress,
+          [book.id]: {
+            ...cur,
+            completedChapters,
+            lastStudiedAt: new Date().toISOString(),
           },
         },
       };
@@ -382,6 +429,7 @@ export default function App() {
             progress={progress}
             dailyKanji={dailyKanji}
             onNavigate={handleNavigate}
+            onSelectBook={handleSelectBook}
             onResetProgress={handleResetProgress}
           />
         )}
@@ -397,6 +445,7 @@ export default function App() {
             onGoToKaiwa={(ch) => handleNavigate('kaiwa', ch)}
             activeSubTab={bunpouSubTab}
             onChangeSubTab={setBunpouSubTab}
+            onToggleBookUnitComplete={handleToggleBookUnitComplete}
           />
         )}
 

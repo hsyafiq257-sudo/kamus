@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Request, Response } from 'express';
+import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -750,6 +751,181 @@ async function resolveNaturalJishoQueries(rawKeyword: string): Promise<{
 
 async function startServer() {
   const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  // Renren Archive Page Grammar Processor (Gemini Interactions API)
+  app.post('/api/archive/process-page', async (req: Request, res: Response) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+      res.status(503).json({
+        ok: false,
+        code: 'MISSING_API_KEY',
+        error:
+          'GEMINI_API_KEY belum diatur di environment server (Settings > Secrets). Gunakan tombol "Proses Cepat Lokal (Template)" untuk pemrosesan instan tanpa API key.',
+      });
+      return;
+    }
+
+    const body = (req.body || {}) as {
+      bookId?: string;
+      bookTitle?: string;
+      language?: 'id' | 'en' | 'ja';
+      pageNumber?: number;
+      rawText?: string;
+    };
+
+    const rawText = typeof body.rawText === 'string' ? body.rawText.trim() : '';
+    const bookTitle =
+      typeof body.bookTitle === 'string' && body.bookTitle.trim()
+        ? body.bookTitle.trim()
+        : 'Sumber Materi Renren Archive';
+    const language =
+      body.language === 'en' || body.language === 'ja' ? body.language : 'id';
+    const pageNumber = Number(body.pageNumber) || 1;
+
+    if (!rawText || rawText.length < 10) {
+      res.status(400).json({
+        ok: false,
+        error: 'Tempel teks halaman minimal 10 karakter terlebih dahulu.',
+      });
+      return;
+    }
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: { 'User-Agent': 'aistudio-build' },
+        },
+      });
+
+      const sourceLangName =
+        language === 'en'
+          ? 'Bahasa Inggris'
+          : language === 'ja'
+            ? 'Bahasa Jepang'
+            : 'Bahasa Indonesia';
+
+      const systemInstruction = `Anda adalah tutor tata bahasa Jepang (Bunpou) berbahasa Indonesia yang teliti.
+Tugas Anda adalah memproses kutipan teks halaman dari buku "${bookTitle}" (bahasa sumber: ${sourceLangName}) menjadi catatan Bunpou terstruktur berbahasa Indonesia.
+
+ATURAN WAJIB YANG TIDAK BOLEH DILANGGAR:
+1. FOKUS BUNPOU SAJA: Fokus penuh pada pola tata bahasa (Bunpou), fungsi struktur kalimat, dan nuansa penggunaannya. JANGAN membahas daftar kotoba/kosakata terpisah kecuali sekadar membantu memahami pola tersebut.
+2. TANPA KANJI SAMA SEKALI: Semua contoh kalimat Jepang (jpKana) dan bagian bahasa Jepang pada pattern WAJIB ditulis 100% dalam huruf Hiragana dan Katakana saja. JANGAN sertakan satu huruf Kanji pun di field jpKana atau pattern.
+3. PARTIKEL DICETAK TEBAL: Di setiap field pattern dan contoh kalimat jpKana, bungkus SEMUA partikel dengan tanda **...** (misalnya: わたし **は** かいしゃいん です。 / ここ **で** ほん **を** よみます。).
+4. PENJELASAN & TERJEMAHAN INDONESIA: Terjemahkan dan adaptasikan seluruh penjelasan dari sumber (${sourceLangName}) ke dalam Bahasa Indonesia yang jelas, rapi, dan alami, lengkap dengan catatan singkat fungsi tiap partikel pada kalimat contoh.`;
+
+      const prompt = `Buku: ${bookTitle}
+Halaman: ${pageNumber}
+Bahasa Sumber: ${sourceLangName}
+
+Teks halaman yang ditempel:
+"""
+${rawText.slice(0, 8000)}
+"""
+
+Ekstrak dan susun menjadi catatan Bunpou berbahasa Indonesia (tanpa Kanji di contoh kalimat, semua partikel dibungkus **...**).`;
+
+      const responseSchema = {
+        type: 'object',
+        properties: {
+          topicTitle: {
+            type: 'string',
+            description: 'Judul singkat topik Bunpou halaman ini dalam Bahasa Indonesia',
+          },
+          summaryId: {
+            type: 'string',
+            description: 'Ringkasan 1-2 kalimat fokus Bunpou pada halaman ini dalam Bahasa Indonesia',
+          },
+          grammarPoints: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                pattern: {
+                  type: 'string',
+                  description:
+                    'Rumus pola Bunpou tanpa Kanji dengan partikel dibungkus **...**',
+                },
+                explanationId: {
+                  type: 'string',
+                  description:
+                    'Penjelasan tata bahasa dan cara pakai dalam Bahasa Indonesia (boleh bold partikel **...**)',
+                },
+                examples: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      jpKana: {
+                        type: 'string',
+                        description:
+                          'Contoh kalimat 100% Hiragana & Katakana (TANPA Kanji) dengan semua partikel dibungkus **...**',
+                      },
+                      meaningId: {
+                        type: 'string',
+                        description: 'Terjemahan alami Bahasa Indonesia',
+                      },
+                      particleNotes: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            particle: { type: 'string' },
+                            role: {
+                              type: 'string',
+                              description: 'Penjelasan singkat fungsi partikel di kalimat ini dalam Bahasa Indonesia',
+                            },
+                          },
+                          required: ['particle', 'role'],
+                        },
+                      },
+                    },
+                    required: ['jpKana', 'meaningId', 'particleNotes'],
+                  },
+                },
+              },
+              required: ['pattern', 'explanationId', 'examples'],
+            },
+          },
+        },
+        required: ['topicTitle', 'summaryId', 'grammarPoints'],
+      };
+
+      const interaction = await ai.interactions.create({
+        model: 'gemini-4-hydrogen',
+        input: prompt,
+        system_instruction: systemInstruction,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: responseSchema,
+        },
+      });
+
+      const rawOutput =
+        typeof interaction.output_text === 'string'
+          ? interaction.output_text.trim()
+          : '';
+
+      if (!rawOutput) {
+        throw new Error('Respons model kosong. Silakan coba lagi.');
+      }
+
+      const parsed = JSON.parse(rawOutput);
+      res.json({ ok: true, result: parsed });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Gagal memproses teks halaman menggunakan Gemini API.';
+      res.status(502).json({
+        ok: false,
+        error: message,
+      });
+    }
+  });
 
   // Jisho.org Hybrid Search API Proxy
   app.get('/api/jisho', async (req: Request, res: Response) => {

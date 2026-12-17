@@ -14,11 +14,18 @@ import { VOCABULARY_LIST, getVocabCountByChapter } from '@/src/data/vocabulary';
 import { KANJI_LIST } from '@/src/data/kanji';
 import { ALL_CHAPTERS } from '@/src/data/chapters';
 import {
+  BOOK_CURATED_UNITS,
+  DEFAULT_BOOK_ID,
+  getBookById,
+} from '@/src/data/books';
+import {
   calculateStudyStreak,
+  getBookProgressRecord,
   getDateKeyOffset,
   getTodayDateKey,
 } from '@/src/utils/storage';
 import { exportToCsv, exportToExcelXlsx } from '@/src/utils/exportData';
+import { BookSelectorBar } from './BookSelectorBar';
 
 export type AppSection =
   | 'dashboard'
@@ -36,6 +43,7 @@ interface DashboardViewProps {
     chapter?: number,
     subTab?: 'bab' | 'konjugasi' | 'kanji' | 'kana'
   ) => void;
+  onSelectBook: (bookId: string) => void;
   onResetProgress: () => void;
 }
 
@@ -43,6 +51,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
   dailyKanji,
   onNavigate,
+  onSelectBook,
   onResetProgress,
 }) => {
   const [confirmReset, setConfirmReset] = useState(false);
@@ -82,6 +91,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return { key, dayLabel, vCount, kCount, isTargetMet, hasActivity, isToday: offset === 0 };
   });
 
+  const activeBook = getBookById(progress.activeBookId);
+  const activeBookProg = getBookProgressRecord(progress, activeBook.id);
+  const curatedUnits = BOOK_CURATED_UNITS[activeBook.id] || [];
+
   const formattedDate = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
     day: 'numeric',
@@ -95,7 +108,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2 max-w-2xl">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Silabus Minna no Nihongo I · {formattedDate}
+            Buku {activeBook.id} — {activeBook.title} ({activeBook.totalPages} halaman, {activeBook.language}) · {formattedDate}
           </p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white text-balance">
             Pelacak Target Belajar Harian
@@ -124,6 +137,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Active Course / Book Selector Buttons */}
+      <BookSelectorBar
+        progress={progress}
+        onSelectBook={onSelectBook}
+        onOpenActiveMaterial={() => onNavigate('bunpou', undefined, 'bab')}
+      />
 
       {/* 4-Column KPI Summary Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -364,10 +384,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                Peta Silabus Minna no Nihongo I (Bab 1–25)
+                {activeBook.id === DEFAULT_BOOK_ID
+                  ? 'Peta Silabus 002 — Minna no Nihongo I (Bab 1–25)'
+                  : `Peta Materi ${activeBook.id} — ${activeBook.title}`}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Klik nomor bab untuk langsung membuka materi tata bahasa (Bunpou)
+                {activeBook.id === DEFAULT_BOOK_ID
+                  ? `204 halaman · id · Klik nomor bab untuk langsung membuka materi Bunpou`
+                  : `${activeBook.totalPages} halaman · ${activeBook.languageLabel} · Klik topik Bunpou di bawah untuk belajar`}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -395,36 +419,95 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-5 sm:grid-cols-9 lg:grid-cols-13 gap-2">
-            {ALL_CHAPTERS.map((ch) => {
-              const done = progress.completedChapters.includes(ch.chapter);
-              const count = getVocabCountByChapter(ch.chapter);
-              return (
-                <button
-                  key={ch.chapter}
-                  type="button"
-                  onClick={() => onNavigate('bunpou', ch.chapter)}
-                  title={`Bab ${ch.chapter}: ${ch.title} (${count} Kata)`}
-                  className={`py-2 px-1 rounded-lg border text-center transition-colors cursor-pointer ${
-                    done
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400'
-                  }`}
-                >
-                  <span className="block text-xs font-mono-num font-medium">
-                    Bab {ch.chapter}
-                  </span>
-                  <span className="block text-[10px] font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">
-                    {count} kata
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {activeBook.id === DEFAULT_BOOK_ID ? (
+            <div className="grid grid-cols-5 sm:grid-cols-9 lg:grid-cols-13 gap-2">
+              {ALL_CHAPTERS.map((ch) => {
+                const done = progress.completedChapters.includes(ch.chapter);
+                const count = getVocabCountByChapter(ch.chapter);
+                return (
+                  <button
+                    key={ch.chapter}
+                    type="button"
+                    onClick={() => onNavigate('bunpou', ch.chapter, 'bab')}
+                    title={`Bab ${ch.chapter}: ${ch.title} (${count} Kata)`}
+                    className={`py-2 px-1 rounded-lg border text-center transition-colors cursor-pointer ${
+                      done
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400'
+                    }`}
+                  >
+                    <span className="block text-xs font-mono-num font-medium">
+                      Bab {ch.chapter}
+                    </span>
+                    <span className="block text-[10px] font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">
+                      {count} kata
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : activeBook.id === '005' ? (
+            <div className="grid grid-cols-5 sm:grid-cols-9 lg:grid-cols-13 gap-2">
+              {curatedUnits.map((unit) => {
+                const done = activeBookProg.completedChapters.includes(unit.unitNumber);
+                return (
+                  <button
+                    key={unit.unitNumber}
+                    type="button"
+                    onClick={() => onNavigate('bunpou', unit.unitNumber, 'bab')}
+                    title={`${unit.codeLabel}: ${unit.title}`}
+                    className={`py-2 px-1 rounded-lg border text-center transition-colors cursor-pointer ${
+                      done
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
+                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400'
+                    }`}
+                  >
+                    <span className="block text-xs font-mono-num font-medium">
+                      {unit.codeLabel}
+                    </span>
+                    <span className="block text-[10px] font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">
+                      {unit.grammar.length} pola
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {curatedUnits.map((unit) => {
+                const done = activeBookProg.completedChapters.includes(unit.unitNumber);
+                return (
+                  <button
+                    key={unit.unitNumber}
+                    type="button"
+                    onClick={() => onNavigate('bunpou', unit.unitNumber, 'bab')}
+                    className={`p-3.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                      done
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200'
+                        : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-blue-400 dark:hover:border-blue-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-blue-600 dark:text-blue-400">
+                      <span>{unit.codeLabel} · Hal. ~{unit.pageHint}</span>
+                      <span>{unit.grammar.length} pola</span>
+                    </div>
+                    <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                      {unit.title}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+                      {unit.topic}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              Bab selesai ditandai warna hijau ({totalCompletedChapters} dari 25 bab)
+              {activeBook.id === DEFAULT_BOOK_ID
+                ? `Bab selesai ditandai warna hijau (${totalCompletedChapters} dari 25 bab)`
+                : `Topik selesai ditandai warna hijau (${activeBookProg.completedChapters.length} dari ${curatedUnits.length} topik ${activeBook.shortLabel})`}
             </span>
             {!confirmReset ? (
               <button
