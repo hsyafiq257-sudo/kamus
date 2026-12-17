@@ -3,8 +3,6 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  Download,
-  FileSpreadsheet,
   Flame,
   Layers,
   RotateCcw,
@@ -24,7 +22,6 @@ import {
   getDateKeyOffset,
   getTodayDateKey,
 } from '@/src/utils/storage';
-import { exportToCsv, exportToExcelXlsx } from '@/src/utils/exportData';
 import { BookSelectorBar } from './BookSelectorBar';
 
 export type AppSection =
@@ -105,7 +102,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Hero / Daily Header */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-6 border-b border-slate-200 dark:border-slate-800">
+      <section className="pb-6 border-b border-slate-200 dark:border-slate-800">
         <div className="space-y-2 max-w-2xl">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Buku {activeBook.id} — {activeBook.title} ({activeBook.totalPages} halaman, {activeBook.language}) · {formattedDate}
@@ -116,25 +113,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Bangun konsistensi harian dengan target minimal 10 kosakata baru dan 1 kanji baru setiap hari.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => exportToExcelXlsx(progress)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" aria-hidden="true" />
-            Export Excel (.xlsx)
-          </button>
-          <button
-            type="button"
-            onClick={() => exportToCsv(progress)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Download className="w-4 h-4" aria-hidden="true" />
-            Export CSV
-          </button>
         </div>
       </section>
 
