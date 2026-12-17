@@ -133,4 +133,20 @@ export interface DictionaryEntry {
   searchAliases?: string[];
 }
 
+export interface OnlineDictionaryEntry {
+  id: string;
+  kana: string;
+  kanji?: string;
+  englishMeaning: string;
+  indonesianMeaning?: string;
+  partOfSpeech: string;
+  jlptLevel?: string;
+  isCommon: boolean;
+  isJlptBasic?: boolean;
+  everydayScore?: number;
+  originalIndex?: number;
+  examples: DictionaryExample[];
+}
+
+
 

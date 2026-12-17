@@ -17,10 +17,10 @@ import {
 } from '@/src/utils/storage';
 import { SpeechSpeed, isSpeechSupported, stopSpeech } from '@/src/utils/speech';
 import { AppSection, DashboardView } from '@/src/components/DashboardView';
-import { BunpouView } from '@/src/components/BunpouView';
+import { BunpouSubTab, BunpouView } from '@/src/components/BunpouView';
 import { KaiwaView } from '@/src/components/KaiwaView';
 import { FlashcardView } from '@/src/components/FlashcardView';
-import { KanjiView } from '@/src/components/KanjiView';
+import { KanjiSubTab, KanjiView } from '@/src/components/KanjiView';
 import { KamusView } from '@/src/components/KamusView';
 
 const NAV_ITEMS: { id: AppSection; label: string }[] = [
@@ -35,6 +35,8 @@ const NAV_ITEMS: { id: AppSection; label: string }[] = [
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => getSavedTheme());
   const [activeSection, setActiveSection] = useState<AppSection>('dashboard');
+  const [bunpouSubTab, setBunpouSubTab] = useState<BunpouSubTab>('bab');
+  const [kanjiSubTab, setKanjiSubTab] = useState<KanjiSubTab>('kanji');
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [speechSpeed, setSpeechSpeed] = useState<SpeechSpeed>(1.0);
   const [progress, setProgress] = useState<StudyProgressState>(() =>
@@ -67,10 +69,19 @@ export default function App() {
 
   const dailyKanji = useMemo(() => getDailyKanji(progress), [progress]);
 
-  const handleNavigate = (section: AppSection, chapter?: number) => {
+  const handleNavigate = (
+    section: AppSection,
+    chapter?: number,
+    subTab?: 'bab' | 'konjugasi' | 'kanji' | 'kana'
+  ) => {
     stopSpeech();
     if (chapter !== undefined) {
       setSelectedChapter(chapter);
+    }
+    if (section === 'bunpou') {
+      setBunpouSubTab(subTab === 'konjugasi' ? 'konjugasi' : 'bab');
+    } else if (section === 'kanji') {
+      setKanjiSubTab(subTab === 'kana' ? 'kana' : 'kanji');
     }
     setActiveSection(section);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -384,6 +395,8 @@ export default function App() {
             speechSpeed={speechSpeed}
             onChangeSpeechSpeed={setSpeechSpeed}
             onGoToKaiwa={(ch) => handleNavigate('kaiwa', ch)}
+            activeSubTab={bunpouSubTab}
+            onChangeSubTab={setBunpouSubTab}
           />
         )}
 
@@ -421,6 +434,8 @@ export default function App() {
             onToggleKanjiMastered={handleToggleKanjiMastered}
             speechSpeed={speechSpeed}
             onChangeSpeechSpeed={setSpeechSpeed}
+            activeSubTab={kanjiSubTab}
+            onChangeSubTab={setKanjiSubTab}
           />
         )}
 

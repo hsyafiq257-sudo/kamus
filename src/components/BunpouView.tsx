@@ -6,6 +6,9 @@ import { StudyProgressState } from '@/src/types/learning';
 import { SpeechSpeed, speakJapanese } from '@/src/utils/speech';
 import { renderBoldParticles } from '@/src/utils/text';
 import { SpeedControl } from './SpeedControl';
+import { ConjugationPanel } from './ConjugationPanel';
+
+export type BunpouSubTab = 'bab' | 'konjugasi';
 
 interface BunpouViewProps {
   selectedChapter: number;
@@ -15,6 +18,8 @@ interface BunpouViewProps {
   speechSpeed: SpeechSpeed;
   onChangeSpeechSpeed: (speed: SpeechSpeed) => void;
   onGoToKaiwa: (chapter: number) => void;
+  activeSubTab?: BunpouSubTab;
+  onChangeSubTab?: (tab: BunpouSubTab) => void;
 }
 
 export const BunpouView: React.FC<BunpouViewProps> = ({
@@ -25,8 +30,20 @@ export const BunpouView: React.FC<BunpouViewProps> = ({
   speechSpeed,
   onChangeSpeechSpeed,
   onGoToKaiwa,
+  activeSubTab: controlledSubTab,
+  onChangeSubTab,
 }) => {
+  const [internalSubTab, setInternalSubTab] = useState<BunpouSubTab>('bab');
   const [playingId, setPlayingId] = useState<string | null>(null);
+
+  const subTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = (next: BunpouSubTab) => {
+    if (onChangeSubTab) {
+      onChangeSubTab(next);
+    } else {
+      setInternalSubTab(next);
+    }
+  };
 
   const chapterData =
     ALL_CHAPTERS.find((c) => c.chapter === selectedChapter) || ALL_CHAPTERS[0];
@@ -40,7 +57,50 @@ export const BunpouView: React.FC<BunpouViewProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <div className="space-y-6">
+      {/* Sub-navigation inside Bunpou */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Sub-menu Bunpou"
+          className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'bab'}
+            onClick={() => setSubTab('bab')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'bab'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Materi Bab 1–25
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'konjugasi'}
+            onClick={() => setSubTab('konjugasi')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'konjugasi'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Perubahan Kata (Konjugasi)
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'konjugasi' ? (
+        <ConjugationPanel
+          speechSpeed={speechSpeed}
+          onChangeSpeechSpeed={onChangeSpeechSpeed}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       {/* Left Sidebar: Bab 1 - 25 Navigation */}
       <aside className="lg:col-span-4 xl:col-span-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
         <div className="pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
@@ -252,6 +312,8 @@ export const BunpouView: React.FC<BunpouViewProps> = ({
           </button>
         </div>
       </main>
+        </div>
+      )}
     </div>
   );
 };

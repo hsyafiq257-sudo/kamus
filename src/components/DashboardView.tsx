@@ -31,7 +31,11 @@ export type AppSection =
 interface DashboardViewProps {
   progress: StudyProgressState;
   dailyKanji: KanjiItem;
-  onNavigate: (section: AppSection, chapter?: number) => void;
+  onNavigate: (
+    section: AppSection,
+    chapter?: number,
+    subTab?: 'bab' | 'konjugasi' | 'kanji' | 'kana'
+  ) => void;
   onResetProgress: () => void;
 }
 
@@ -366,13 +370,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 Klik nomor bab untuk langsung membuka materi tata bahasa (Bunpou)
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('kaiwa')}
-              className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
-            >
-              Latihan Kaiwa & Jikoshoukai →
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('kanji', undefined, 'kana')}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+              >
+                Panduan Hiragana &amp; Katakana →
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('bunpou', undefined, 'konjugasi')}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+              >
+                Perubahan Kata (Konjugasi) →
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('kaiwa')}
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap cursor-pointer"
+              >
+                Latihan Kaiwa &amp; Jikoshoukai →
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-5 sm:grid-cols-9 lg:grid-cols-13 gap-2">

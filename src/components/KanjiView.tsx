@@ -6,6 +6,9 @@ import { KanjiItem, StudyProgressState } from '@/src/types/learning';
 import { SpeechSpeed, speakJapanese } from '@/src/utils/speech';
 import { getTodayDateKey } from '@/src/utils/storage';
 import { SpeedControl } from './SpeedControl';
+import { KanaGuidePanel } from './KanaGuidePanel';
+
+export type KanjiSubTab = 'kanji' | 'kana';
 
 interface KanjiViewProps {
   progress: StudyProgressState;
@@ -13,6 +16,8 @@ interface KanjiViewProps {
   onToggleKanjiMastered: (kanjiId: string, mastered: boolean) => void;
   speechSpeed: SpeechSpeed;
   onChangeSpeechSpeed: (speed: SpeechSpeed) => void;
+  activeSubTab?: KanjiSubTab;
+  onChangeSubTab?: (tab: KanjiSubTab) => void;
 }
 
 function getPathStartPoint(d: string): { x: number; y: number } | null {
@@ -27,11 +32,23 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
   onToggleKanjiMastered,
   speechSpeed,
   onChangeSpeechSpeed,
+  activeSubTab: controlledSubTab,
+  onChangeSubTab,
 }) => {
+  const [internalSubTab, setInternalSubTab] = useState<KanjiSubTab>('kanji');
   const [selectedKanjiId, setSelectedKanjiId] = useState<string>(dailyKanji.id);
   const [filter, setFilter] = useState<'all' | 'mastered' | 'unmastered'>('all');
   const [playingWord, setPlayingWord] = useState<string | null>(null);
   const [strokeStep, setStrokeStep] = useState<number>(0);
+
+  const subTab = controlledSubTab ?? internalSubTab;
+  const setSubTab = (next: KanjiSubTab) => {
+    if (onChangeSubTab) {
+      onChangeSubTab(next);
+    } else {
+      setInternalSubTab(next);
+    }
+  };
 
   const activeKanji =
     KANJI_LIST.find((k) => k.id === selectedKanjiId) || dailyKanji;
@@ -67,8 +84,51 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Header Toolbar */}
+    <div className="space-y-6">
+      {/* Sub-navigation inside Kanji */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Sub-menu Kanji & Kana"
+          className="inline-flex items-center p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'kanji'}
+            onClick={() => setSubTab('kanji')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'kanji'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Kanji N5 &amp; Cara Menulis
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'kana'}
+            onClick={() => setSubTab('kana')}
+            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'kana'
+                ? 'bg-blue-600 text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Hiragana &amp; Katakana
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'kana' ? (
+        <KanaGuidePanel
+          speechSpeed={speechSpeed}
+          onChangeSpeechSpeed={onChangeSpeechSpeed}
+        />
+      ) : (
+        <div className="space-y-8">
+          {/* Header Toolbar */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
@@ -472,6 +532,8 @@ export const KanjiView: React.FC<KanjiViewProps> = ({
           })}
         </div>
       </section>
+        </div>
+      )}
     </div>
   );
 };
